@@ -1,4 +1,4 @@
-93f65fa88282c98c7af65669e28ed787 *DESCRIPTION
+80331082675222ddd5c000c61d94fa77 *DESCRIPTION
 4db872b708ce54a87f99accd87dbaefa *NAMESPACE
 0c1da73fda784fa957f88f1195fa157d *R/data.R
 8c6ac74ee146942903322db1087cd3e8 *R/help.R
@@ -6,9 +6,9 @@ e84ef19fa7a3696f7e850084c4a07b64 *R/import.R
 62213cc09fcd6d24b3342598012756df *R/microtable.R
 0b3cba584ae8cad58ab8bd60879627ee *R/trans_abund.R
 f9e322f25ea625527faf268f7034b46d *R/trans_alpha.R
-ff57dbbf12212cf4a74061c8bdd98b33 *R/trans_beta.R
+0264217529e033e275af52dbe777455b *R/trans_beta.R
 1fe00826a074936132832e388de0d103 *R/trans_classifier.R
-64af23c758a861a495e2d9b61d34f3b6 *R/trans_diff.R
+2a4ea280696ce7d348e3d952953de057 *R/trans_diff.R
 d5e36daed539a662b5e9bd43023617b9 *R/trans_env.R
 02e9e771d14e179f0cef3634e4988b79 *R/trans_func.R
 5ad2d9aa2c313b77744a5119c5f53f38 *R/trans_metab.R
@@ -16,8 +16,8 @@ c6e3328dce53115cd80c5aed444cc2f1 *R/trans_mst.R
 f0f3be5af148d7486aaf4bde7badbd74 *R/trans_multiomics.R
 4d6ef0edcfd47b509a9aca93abe3f065 *R/trans_network.R
 290205cdb8255fac71a6a37457841cf2 *R/trans_niche.R
-45746a8c904fb25b4efe90db964b8b12 *R/trans_norm.R
-15682ee8287832e352dda759577d72c2 *R/trans_nullmodel.R
+fd51e5d26765d027cc2c1a268930eacb *R/trans_norm.R
+9b86e1c154307aa58d7d152482f54279 *R/trans_nullmodel.R
 0c2fdee2f5c4f3a93b55bdaf12001830 *R/trans_phylo.R
 b2d084702d7a94ad0a3b4c53db461953 *R/trans_rarefy.R
 01fbf49b4305c9e0ae5810768c049a96 *R/trans_venn.R
@@ -64,9 +64,9 @@ c6bdea8fe924506d4a948f9a92c19f46 *man/taxonomy_table_ITS.Rd
 ae19e13fd5d8c5e2ee86486bcef65575 *man/tidy_taxonomy.Rd
 8cc5909fc62f8896d0329cff076c44b1 *man/trans_abund.Rd
 4b4b3d5c40c837871dec503d411c487c *man/trans_alpha.Rd
-5e340f994a2c6282e23314e1b1382e4b *man/trans_beta.Rd
+7df0dc0c72fcbff5e7a8213908c026ce *man/trans_beta.Rd
 f8140313d36dd2b026bdb549f4bca6d5 *man/trans_classifier.Rd
-918cefb16a46b7e1c5b9db89a53c564d *man/trans_diff.Rd
+9d1ac8feb0e0188f1f57d8a31549cbfe *man/trans_diff.Rd
 005f728438528c36e4402a9d98c1ba93 *man/trans_env.Rd
 741aad33b959a8b0762076076b828b83 *man/trans_func.Rd
 ad4158dbf660b36eb2a665df55c9f6ee *man/trans_metab.Rd
@@ -74,7 +74,7 @@ ad4158dbf660b36eb2a665df55c9f6ee *man/trans_metab.Rd
 4f59f5487237cdd562eaa91b4caf398d *man/trans_multiomics.Rd
 0fed769b2b77380c50696ce38d03d593 *man/trans_network.Rd
 6e0c4146dd81164f715110a6d965395a *man/trans_niche.Rd
-7170c696295fa7b865ad04fc0950a4af *man/trans_norm.Rd
+ddb3a9305291778380e5ba43bd0e4727 *man/trans_norm.Rd
 5edc1197fa4b2eef3a76c1c10eeef3dd *man/trans_nullmodel.Rd
 97dc765e79e41bbaa5141f5425e0db3f *man/trans_phylo.Rd
 dc3b972a580bf8f18af660c33b7050f3 *man/trans_rarefy.Rd
