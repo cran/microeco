@@ -1,4 +1,4 @@
-80331082675222ddd5c000c61d94fa77 *DESCRIPTION
+a25d900b93d099d25954255462a22a0d *DESCRIPTION
 4db872b708ce54a87f99accd87dbaefa *NAMESPACE
 0c1da73fda784fa957f88f1195fa157d *R/data.R
 8c6ac74ee146942903322db1087cd3e8 *R/help.R
@@ -10,7 +10,7 @@ f9e322f25ea625527faf268f7034b46d *R/trans_alpha.R
 1fe00826a074936132832e388de0d103 *R/trans_classifier.R
 2a4ea280696ce7d348e3d952953de057 *R/trans_diff.R
 d5e36daed539a662b5e9bd43023617b9 *R/trans_env.R
-02e9e771d14e179f0cef3634e4988b79 *R/trans_func.R
+4e499cb3c087b50c5b5b045c198eade2 *R/trans_func.R
 5ad2d9aa2c313b77744a5119c5f53f38 *R/trans_metab.R
 c6e3328dce53115cd80c5aed444cc2f1 *R/trans_mst.R
 f0f3be5af148d7486aaf4bde7badbd74 *R/trans_multiomics.R
@@ -22,7 +22,7 @@ fd51e5d26765d027cc2c1a268930eacb *R/trans_norm.R
 b2d084702d7a94ad0a3b4c53db461953 *R/trans_rarefy.R
 01fbf49b4305c9e0ae5810768c049a96 *R/trans_venn.R
 3d3ebc89dc95d1299d53efea771d4e7a *R/utility.R
-fd012bca253f1e4c22bc7e7a22e02236 *R/zzz.R
+c086a61edad175f4c3a9dd853ceb955f *R/zzz.R
 e659c859ac19d1a43fd092258de17cff *data/Tax4Fun2_KEGG.RData
 ed50ee9018a6d2bb2f66d6ad549f0f9e *data/dataset.RData
 aa756c1686cec3c93182a56dc5cbf515 *data/env_data_16S.RData
