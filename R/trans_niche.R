@@ -15,7 +15,8 @@ trans_niche <- R6Class(classname = "trans_niche",
                 #'   Taxa with total relative abundance <= filter_thres will be removed.
                 #'   This is delegated to \code{dataset$filter_taxa(rel_abund = filter_thres)}.
                 #' @param env_cols default NULL; character vector of column names in \code{dataset$sample_table}
-                #'   to be used as environmental variables. Only numeric columns are supported.
+                #'   to be used as environmental variables. Only numeric columns are supported;
+                #'   non-numeric columns raise an error at construction time.
                 #'   Passed to \code{\link{trans_env}} for processing (NA check and auto-fill).
                 #' @param add_data default NULL; a data.frame of environmental variables with sample names as row names.
                 #'   If provided, it takes priority over \code{env_cols}.
@@ -31,8 +32,7 @@ trans_niche <- R6Class(classname = "trans_niche",
                 #' t1 <- trans_niche$new(dataset = dataset)
                 #' }
                 initialize = function(dataset = NULL, filter_thres = 0, env_cols = NULL, add_data = NULL, taxa_level = NULL, taxa_name = NULL) {
-                        microeco:::check_microtable(dataset)
-                        use_dataset <- microeco::clone(dataset)
+                        use_dataset <- microeco:::check_microtable(dataset)
                         
                         if(filter_thres > 0){
                                 use_dataset$filter_taxa(rel_abund = filter_thres)
@@ -83,6 +83,17 @@ trans_niche <- R6Class(classname = "trans_niche",
                         if(!is.null(env_cols) || !is.null(add_data)){
                                 env_obj <- trans_env$new(dataset = use_dataset, env_cols = env_cols, add_data = add_data)
                                 self$data_env <- env_obj$data_env
+                                # The niche methods (OMI / hypervolume / TPD) apply PCA, sd and
+                                # kernel construction to the environmental columns; a non-numeric
+                                # column would only produce obscure downstream errors such as
+                                # "non-numeric argument to binary operator". Therefore reject such
+                                # columns at construction time and report which columns are invalid.
+                                env_df <- as.data.frame(self$data_env)
+                                non_num <- colnames(env_df)[!vapply(env_df, is.numeric, logical(1))]
+                                if(length(non_num) > 0){
+                                        stop("Environmental data must be numeric, but these columns are not: ",
+                                                paste(non_num, collapse = ", "), call. = FALSE)
+                                }
                                 message('The environmental data is stored in object$data_env ...')
                         }
                         message('The relative abundance data is stored in object$data_rel_abund ...')
@@ -104,6 +115,10 @@ trans_niche <- R6Class(classname = "trans_niche",
                 #'     \item{hypervolume:}{\code{dims} default 3; number of PCA dimensions for hypervolume construction.
                 #'       \code{min_points} default 5; minimum number of occurrence samples required.
                 #'       \code{kde.bandwidth} default "silverman"; bandwidth for kernel density estimation.
+                #'         Accepts "silverman", "plug-in", or a numeric vector (length 1 or \code{dims}).
+                #'         For hypervolume >= 3.1.5 the value is produced via
+                #'         \code{hypervolume::estimate_bandwidth()} (\code{method = "fixed"} for numbers),
+                #'         because those versions reject manually supplied bandwidths.
                 #'       \code{quantile.requested} default 0.95; probability density quantile threshold.
                 #'       \code{samples.per.point} default NULL; samples per point for hypervolume construction.}
                 #'     \item{TPD:}{\code{dims} default 2; number of PCA dimensions for TPD calculation.
@@ -467,6 +482,89 @@ trans_niche <- R6Class(classname = "trans_niche",
                 }
         ),
         private = list(
+                # ----- hypervolume bandwidth helpers -----
+                # KDE bandwidth handling for hypervolume >= 3.1.5, which no longer accepts
+                # manually supplied numeric bandwidths:
+                #   Error: KDE bandwidth must be set using estimate_bandwidth(), not entered manually.
+                # The previous implementation always computed the Silverman bandwidth by hand and
+                # passed the numeric value to kde.bandwidth (to avoid the high-dimensional Silverman
+                # issue in hypervolume v2). With the new API this makes every hypervolume
+                # construction fail, leaving res_niche_breadth full of NA and res_hypervolume empty.
+                #
+                # Rules:
+                #   * New API (estimate_bandwidth exists in the namespace): always produce the
+                #     bandwidth through it:
+                #       "silverman" -> estimate_bandwidth(method = "silverman")
+                #                      (identical to the old manual formula:
+                #                       (4/(d+2))^(1/(d+4)) * n^(-1/(d+4)) * sd)
+                #       "plug-in"   -> estimate_bandwidth(method = "plug-in"), which uses ks::Hpi.diag
+                #       numeric     -> estimate_bandwidth(method = "fixed", value = value),
+                #                      with length 1 or ncol(data)
+                #   * Old API: keep the original manual calculation and behavior unchanged.
+                niche_hypervolume_bandwidth = function(species_data, kde.bandwidth) {
+                        data <- as.matrix(species_data)
+                        ndim <- ncol(data)
+                        new_api <- exists("estimate_bandwidth", envir = asNamespace("hypervolume"), inherits = FALSE)
+                        is_char <- is.character(kde.bandwidth) && length(kde.bandwidth) == 1
+
+                        if(!new_api){
+                                if(is_char && kde.bandwidth == "silverman"){
+                                        n_r <- nrow(data)
+                                        bw <- apply(data, 2, stats::sd)
+                                        # replace zero/NA standard deviations with a tiny positive
+                                        # value to avoid a degenerate kernel (e.g. a taxon that falls
+                                        # on a single PCA axis)
+                                        bw[is.na(bw) | bw == 0] <- 1e-6
+                                        return((4 / (ndim + 2))^(1 / (ndim + 4)) * n_r^(-1 / (ndim + 4)) * bw)
+                                }
+                                if(is_char && kde.bandwidth == "plug-in"){
+                                        if(!requireNamespace("ks", quietly = TRUE)){
+                                                stop("Package 'ks' is required for plug-in bandwidth. Please install it: install.packages('ks')")
+                                        }
+                                        return(ks::hpi(data))
+                                }
+                                return(kde.bandwidth)
+                        }
+
+                        if(is_char){
+                                if(kde.bandwidth == "plug-in" && !requireNamespace("ks", quietly = TRUE)){
+                                        stop("Package 'ks' is required for plug-in bandwidth. Please install it: install.packages('ks')")
+                                }
+                                # The silverman method emits a message about the v3 formula differing
+                                # from v2; printing it for every taxon would flood the console.
+                                bw <- suppressMessages(hypervolume::estimate_bandwidth(data, method = kde.bandwidth))
+                                return(private$niche_hv_guard_bandwidth(data, bw))
+                        }
+
+                        val <- suppressWarnings(as.numeric(kde.bandwidth))
+                        val <- val[!is.na(val)]
+                        if(length(val) == 0){
+                                stop("kde.bandwidth must be 'silverman', 'plug-in' or a numeric vector of length 1 or ", ndim)
+                        }
+                        if(length(val) == 1){
+                                val <- rep(val, ndim)
+                        }
+                        if(length(val) != ndim){
+                                stop("kde.bandwidth must have length 1 or the number of dimensions (", ndim, ")")
+                        }
+                        private$niche_hv_guard_bandwidth(data, val, force_fixed = TRUE)
+                },
+                # Degenerate-dimension guard: when the sd of a PCA axis is 0, the bandwidth may be
+                # computed as 0 (or NaN) and the kernel collapses to a point mass with a volume close
+                # to 1e-14. The old manual path handled this with "sd = 0 -> 1e-6"; this must be kept
+                # after estimate_bandwidth() as well. When triggered, fix the bandwidth and wrap it in
+                # a "fixed" bandwidth object.
+                # force_fixed must be TRUE when the caller supplies a raw numeric value (not the
+                # output of estimate_bandwidth()); otherwise the returned value has no method attribute
+                # and hypervolume() rejects it.
+                niche_hv_guard_bandwidth = function(data, bw, force_fixed = FALSE) {
+                        bad <- !is.finite(bw) | bw <= 0
+                        if(!any(bad) && !isTRUE(force_fixed)){
+                                return(bw)
+                        }
+                        bw[bad] <- 1e-6
+                        hypervolume::estimate_bandwidth(data, method = "fixed", value = bw)
+                },
                 # ----- OMI method (Outlying Mean Index) -----
                 cal_niche_breadth_OMI = function(n_axis = 2) {
                         if(!requireNamespace("ade4", quietly = TRUE)){
@@ -547,6 +645,9 @@ trans_niche <- R6Class(classname = "trans_niche",
                         # check sample matching
                         if(!all(rownames(env_data) == rownames(rel_abund))){
                                 common_samples <- intersect(rownames(env_data), rownames(rel_abund))
+                                if(length(common_samples) == 0){
+                                        stop("No common samples between environmental data and abundance data!")
+                                }
                                 env_data <- env_data[common_samples, , drop = FALSE]
                                 rel_abund <- rel_abund[common_samples, , drop = FALSE]
                         }
@@ -676,26 +777,11 @@ trans_niche <- R6Class(classname = "trans_niche",
                                 }
                                 # extract environmental coordinates for occurrence samples
                                 species_data <- pca_scores[occ_samples, , drop = FALSE]
-                                # compute bandwidth externally to avoid hypervolume package
-                                # internal Silverman computation dimensionality issues
-                                if(is.character(kde.bandwidth) && kde.bandwidth == "silverman"){
-                                        n_d <- ncol(species_data)
-                                        n_r <- nrow(species_data)
-                                        bw <- sapply(seq_len(n_d), function(k) sd(species_data[, k]))
-                                        # replace zero/NA sd with a small positive value to avoid
-                                        # degenerate kernels (species concentrated on a single PCA axis)
-                                        bw[is.na(bw) | bw == 0] <- 1e-6
-                                        bw <- (4 / (n_d + 2))^(1 / (n_d + 4)) *
-                                              n_r^(-1 / (n_d + 4)) * bw
-                                        use_bandwidth <- bw
-                                }else if(is.character(kde.bandwidth) && kde.bandwidth == "plug-in"){
-                                        if(!requireNamespace("ks", quietly = TRUE)){
-                                                stop("Package 'ks' is required for plug-in bandwidth. Please install it: install.packages('ks')")
-                                        }
-                                        use_bandwidth <- ks::hpi(as.matrix(species_data))
-                                }else{
-                                        use_bandwidth <- kde.bandwidth
-                                }
+                                # The bandwidth is always produced by niche_hypervolume_bandwidth():
+                                # hypervolume >= 3.1.5 only accepts the output of estimate_bandwidth(),
+                                # and a raw numeric value raises "KDE bandwidth must be set using
+                                # estimate_bandwidth(), not entered manually."
+                                use_bandwidth <- private$niche_hypervolume_bandwidth(species_data, kde.bandwidth)
                                 # build hypervolume (wrapped in tryCatch for robustness)
                                 hv_args <- list(
                                         data = species_data,
@@ -773,8 +859,23 @@ trans_niche <- R6Class(classname = "trans_niche",
                                         }, error = function(e) NULL)
                                         ov <- 0
                                         if(!is.null(hv_set)){
-                                                stats <- hypervolume::hypervolume_set_statistics(hv_set)
-                                                ov <- if(overlap_metric == "jaccard") stats$jaccard else stats$sorensen
+                                                # hypervolume >= 3.1.5 removed hypervolume_set_statistics;
+                                                # its replacement hypervolume_overlap_statistics() returns
+                                                # a named numeric vector c(jaccard, sorensen, frac_unique_1/2).
+                                                # [[ ]] is used so that both old and new return structures work.
+                                                stats <- tryCatch({
+                                                        if(exists("hypervolume_overlap_statistics", envir = asNamespace("hypervolume"), inherits = FALSE)){
+                                                                hypervolume::hypervolume_overlap_statistics(hv_set)
+                                                        }else{
+                                                                hypervolume::hypervolume_set_statistics(hv_set)
+                                                        }
+                                                }, error = function(e) NULL)
+                                                if(!is.null(stats)){
+                                                        ov <- if(overlap_metric == "jaccard") stats[["jaccard"]] else stats[["sorensen"]]
+                                                        if(length(ov) != 1 || is.na(ov)){
+                                                                ov <- 0
+                                                        }
+                                                }
                                         }
                                         overlap_matrix[valid_taxa[i], valid_taxa[j]] <- ov
                                         overlap_matrix[valid_taxa[j], valid_taxa[i]] <- ov
